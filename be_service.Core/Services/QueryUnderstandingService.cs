@@ -35,6 +35,11 @@ public class QueryUnderstandingService
 
         Q: "Apa aturan akun Laboratorium Aurora?" → {"intent":"semantic","entities":{},"is_policy":false,"is_access":false}
         Q: "Apa aturan login Laboratorium Aurora?" → {"intent":"semantic","entities":{},"is_policy":false,"is_access":false}
+        Q: "aku mau tau profil perusahaan ini dpng" → {"intent":"profile","entities":{},"is_policy":false,"is_access":false}
+        Q: "kepo profil perusahaan dong" → {"intent":"profile","entities":{},"is_policy":false,"is_access":false}
+        Q: "spill siapa aja anak divisi HSSE" → {"intent":"employee","entities":{"division":"HSSE RU VI"},"is_policy":false,"is_access":false}
+        Q: "kepo rekap lembur yang disetujui" → {"intent":"overtime","entities":{"approval":"Disetujui"},"is_policy":false,"is_access":false}
+        Q: "bocorin SOP kilang dong" → {"intent":"sop","entities":{},"is_policy":false,"is_access":false}
         Q: "sinta lestari bekerja di divisi apa?" → {"intent":"employee","entities":{"name":"sinta lestari"},"is_policy":false,"is_access":false}
         Q: "siapa yang boleh masuk area tangki?" → {"intent":"sop","entities":{},"is_policy":true,"is_access":true}
         Q: "karyawan shift A divisi IT" → {"intent":"employee","entities":{"division":"IT & Digitalisasi","shift":"A"},"is_policy":false,"is_access":false}

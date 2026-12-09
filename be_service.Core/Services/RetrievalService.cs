@@ -272,7 +272,7 @@ public class RetrievalService
             contextLimit = GetGenericContextLimit(analysis.GenericRecordType);
         }
 
-        if (!chunks.Any() && analysis.AnswerLevel != AnswerLevel.ExactStructured)
+        if (!chunks.Any())
         {
             var embedding = await _ollamaService.GenerateEmbeddingAsync(analysis.Question);
 

@@ -80,6 +80,32 @@ public class RagChatService
             analysis = await _queryAnalyzerService.AnalyzeAsync(question);
         }
 
+<<<<<<< Updated upstream
+=======
+        return analysis;
+    }
+
+    public async Task<ChatResponse> AskAsync(string question)
+    {
+        question = (question ?? "").Trim();
+
+        if (string.IsNullOrWhiteSpace(question))
+            return NotFoundResponse();
+
+        var greeting = TryHandleConversationalGreeting(question);
+        if (greeting != null)
+        {
+            return new ChatResponse
+            {
+                Answer = greeting,
+                Sources = [],
+                RetrievedChunks = []
+            };
+        }
+
+        var analysis = await AnalyzeQuestionAsync(question);
+
+>>>>>>> Stashed changes
         // Blocked check before any retrieval path
         if (analysis.IsBlocked)
             return new ChatResponse
@@ -97,6 +123,174 @@ public class RagChatService
         return await AskLegacyAsync(analysis);
     }
 
+<<<<<<< Updated upstream
+=======
+    public async IAsyncEnumerable<ChatStreamEvent> AskStreamAsync(
+        string question,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        question = (question ?? "").Trim();
+
+        if (string.IsNullOrWhiteSpace(question))
+        {
+            var notFound = "Maaf, saya tidak menemukan informasi tersebut.";
+            yield return ChatStreamEvent.Metadata([], []);
+            yield return ChatStreamEvent.Chunk(notFound);
+            yield return ChatStreamEvent.Done(notFound, [], []);
+            yield break;
+        }
+
+        var greeting = TryHandleConversationalGreeting(question);
+        if (greeting != null)
+        {
+            yield return ChatStreamEvent.Metadata([], []);
+            yield return ChatStreamEvent.Chunk(greeting);
+            yield return ChatStreamEvent.Done(greeting, [], []);
+            yield break;
+        }
+
+        var analysis = await AnalyzeQuestionAsync(question);
+
+        // Blocked check before any retrieval path
+        if (analysis.IsBlocked)
+        {
+            var blockMsg = string.IsNullOrWhiteSpace(analysis.BlockReason)
+                ? "Maaf, saya tidak menemukan informasi tersebut."
+                : analysis.BlockReason;
+
+            yield return ChatStreamEvent.Metadata([], []);
+            yield return ChatStreamEvent.Chunk(blockMsg);
+            yield return ChatStreamEvent.Done(blockMsg, [], []);
+            yield break;
+        }
+
+        if (_ragMode.UsesSemanticDispatch && analysis.AnswerLevel == AnswerLevel.SemanticGrounded)
+        {
+            await foreach (var evt in AskSemanticStreamAsync(analysis.Question, cancellationToken))
+            {
+                yield return evt;
+            }
+            yield break;
+        }
+
+        await foreach (var evt in AskLegacyStreamAsync(analysis, cancellationToken))
+        {
+            yield return evt;
+        }
+    }
+
+    private async IAsyncEnumerable<ChatStreamEvent> AskSemanticStreamAsync(
+        string question,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation(
+            "SEMANTIC_STREAM_PATH query length={Length}", question.Length);
+
+        var result = await _retrievalService.SearchSemanticOnlyAsync(question);
+        var sources = GetSources(result.Chunks);
+
+        yield return ChatStreamEvent.Metadata(sources, result.Chunks);
+
+        if (!result.Chunks.Any())
+        {
+            var notFound = "Maaf, saya tidak menemukan informasi tersebut.";
+            yield return ChatStreamEvent.Chunk(notFound);
+            yield return ChatStreamEvent.Done(notFound, sources, result.Chunks);
+            yield break;
+        }
+
+        var prompt = _promptBuilderService.BuildSemanticPrompt(question, result.Chunks);
+        var sb = new StringBuilder();
+
+        await foreach (var token in _ollamaService.StreamChatAsync(prompt, cancellationToken))
+        {
+            sb.Append(token);
+            yield return ChatStreamEvent.Chunk(token);
+        }
+
+        yield return ChatStreamEvent.Done(sb.ToString(), sources, result.Chunks);
+    }
+
+    private async IAsyncEnumerable<ChatStreamEvent> AskLegacyStreamAsync(
+        RagQueryAnalysis analysis,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        var question = analysis.Question;
+
+        _logger.LogInformation(
+            "RAG stream query received, length={QueryLength}",
+            question.Length);
+
+        var retrievalResult = await _retrievalService.RetrieveAsync(analysis);
+
+        if (retrievalResult.AnswerLevel == AnswerLevel.Blocked ||
+            retrievalResult.RetrievalMode == "blocked")
+        {
+            var blockMsg = string.IsNullOrWhiteSpace(retrievalResult.BlockReason)
+                ? "Maaf, saya tidak menemukan informasi tersebut."
+                : retrievalResult.BlockReason;
+
+            yield return ChatStreamEvent.Metadata([], []);
+            yield return ChatStreamEvent.Chunk(blockMsg);
+            yield return ChatStreamEvent.Done(blockMsg, [], []);
+            yield break;
+        }
+
+        var relevantChunks = retrievalResult.Chunks;
+        var sources = GetSources(relevantChunks);
+
+        yield return ChatStreamEvent.Metadata(sources, relevantChunks);
+
+        if (!relevantChunks.Any())
+        {
+            LogAnswerTrace(
+                retrievalResult,
+                usedDeterministicAnswer: false,
+                usedLlm: false);
+
+            var notFound = "Maaf, saya tidak menemukan informasi tersebut.";
+            yield return ChatStreamEvent.Chunk(notFound);
+            yield return ChatStreamEvent.Done(notFound, sources, relevantChunks);
+            yield break;
+        }
+
+        var deterministicAnswer = _answerFormatterService.TryBuildDeterministicAnswer(
+            relevantChunks,
+            retrievalResult.RetrievalMode,
+            question);
+
+        if (!string.IsNullOrWhiteSpace(deterministicAnswer))
+        {
+            LogAnswerTrace(
+                retrievalResult,
+                usedDeterministicAnswer: true,
+                usedLlm: false);
+
+            yield return ChatStreamEvent.Chunk(deterministicAnswer);
+            yield return ChatStreamEvent.Done(deterministicAnswer, sources, relevantChunks);
+            yield break;
+        }
+
+        var prompt = retrievalResult.AnswerLevel == AnswerLevel.PolicyGrounded
+            ? _promptBuilderService.BuildPolicyGroundedPrompt(question, relevantChunks)
+            : _promptBuilderService.Build(question, relevantChunks);
+
+        var sb = new StringBuilder();
+        await foreach (var token in _ollamaService.StreamChatAsync(prompt, cancellationToken))
+        {
+            sb.Append(token);
+            yield return ChatStreamEvent.Chunk(token);
+        }
+
+        LogAnswerTrace(
+            retrievalResult,
+            usedDeterministicAnswer: false,
+            usedLlm: true);
+
+        yield return ChatStreamEvent.Done(sb.ToString(), sources, relevantChunks);
+    }
+
+>>>>>>> Stashed changes
     // --- Semantic-mode measurement: fallback rate + Semantic-vs-Legacy diff ---
 
     private void LogFallbackUsage(RagQueryAnalysis analysis)
@@ -573,6 +767,32 @@ public class RagChatService
             retrievalResult.QdrantVectorSearch,
             usedDeterministicAnswer,
             usedLlm);
+    }
+
+    private static string? TryHandleConversationalGreeting(string question)
+    {
+        var cleaned = question.Trim().ToLowerInvariant();
+        cleaned = Regex.Replace(cleaned, @"[^\w\s]", "").Trim();
+
+        if (string.IsNullOrWhiteSpace(cleaned))
+            return null;
+
+        if (Regex.IsMatch(cleaned, @"^(halo|hai|hi|hey|helo|assalamu\s*alaikum|selamat\s+(pagi|siang|sore|malam)|pagi|siang|sore|malam)(\s+.*)?$"))
+        {
+            return "Halo! Ada yang bisa saya bantu terkait informasi dokumen, profil perusahaan, atau prosedur kerja di PT Pertamina RU VI Balongan?";
+        }
+
+        if (Regex.IsMatch(cleaned, @"^(kamu\s+siapa|siapa\s+kamu|kamu\s+bisa\s+apa|bisa\s+bantu\s+apa|apa\s+fungsi(mu)?|bisa\s+ngapain\s+aja)(\s+.*)?$"))
+        {
+            return "Saya adalah Asisten Virtual cerdas untuk sistem internal Pertamina RU VI Balongan. Anda bisa menanyakan apa saja dengan santai seputar isi dokumen yang telah diunggah—seperti profil perusahaan, standar keselamatan (SOP), data divisi/karyawan, maupun catatan operasional kilang.";
+        }
+
+        if (Regex.IsMatch(cleaned, @"^(terima\s*kasih|makasih|tengkyu|thanks|thank\s+you)(\s+.*)?$"))
+        {
+            return "Sama-sama! Senang bisa membantu. Jika ada hal lain yang ingin ditanyakan seputar dokumen kilang, jangan ragu untuk bertanya ya!";
+        }
+
+        return null;
     }
 
 }
