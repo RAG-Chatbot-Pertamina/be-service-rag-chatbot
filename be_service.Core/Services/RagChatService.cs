@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.RegularExpressions;
 using be_service.Models;
 using Microsoft.Extensions.Options;
@@ -41,13 +43,8 @@ public class RagChatService
         _ragMode = ragMode.Value;
     }
 
-    public async Task<ChatResponse> AskAsync(string question)
+    public async Task<RagQueryAnalysis> AnalyzeQuestionAsync(string question)
     {
-        question = (question ?? "").Trim();
-
-        if (string.IsNullOrWhiteSpace(question))
-            return NotFoundResponse();
-
         // Mode="Semantic" → LLM-based analysis; everything else → keyword cascade
         RagQueryAnalysis analysis;
         if (_ragMode.IsSemanticQueryMode)
@@ -80,8 +77,6 @@ public class RagChatService
             analysis = await _queryAnalyzerService.AnalyzeAsync(question);
         }
 
-<<<<<<< Updated upstream
-=======
         return analysis;
     }
 
@@ -105,7 +100,6 @@ public class RagChatService
 
         var analysis = await AnalyzeQuestionAsync(question);
 
->>>>>>> Stashed changes
         // Blocked check before any retrieval path
         if (analysis.IsBlocked)
             return new ChatResponse
@@ -113,7 +107,8 @@ public class RagChatService
                 Answer = string.IsNullOrWhiteSpace(analysis.BlockReason)
                     ? "Maaf, saya tidak menemukan informasi tersebut."
                     : analysis.BlockReason,
-                Sources = []
+                Sources = [],
+                RetrievedChunks = []
             };
 
         // Hybrid & Semantic: SemanticGrounded queries go to pure vector search
@@ -123,8 +118,6 @@ public class RagChatService
         return await AskLegacyAsync(analysis);
     }
 
-<<<<<<< Updated upstream
-=======
     public async IAsyncEnumerable<ChatStreamEvent> AskStreamAsync(
         string question,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
@@ -290,7 +283,6 @@ public class RagChatService
         yield return ChatStreamEvent.Done(sb.ToString(), sources, relevantChunks);
     }
 
->>>>>>> Stashed changes
     // --- Semantic-mode measurement: fallback rate + Semantic-vs-Legacy diff ---
 
     private void LogFallbackUsage(RagQueryAnalysis analysis)
@@ -604,7 +596,8 @@ public class RagChatService
         return new ChatResponse
         {
             Answer = answer,
-            Sources = GetSources(result.Chunks)
+            Sources = GetSources(result.Chunks),
+            RetrievedChunks = result.Chunks
         };
     }
 
@@ -628,7 +621,8 @@ public class RagChatService
                 Answer = string.IsNullOrWhiteSpace(retrievalResult.BlockReason)
                     ? "Maaf, saya tidak menemukan informasi tersebut."
                     : retrievalResult.BlockReason,
-                Sources = new List<string>()
+                Sources = new List<string>(),
+                RetrievedChunks = new List<RetrievedChunk>()
             };
         }
 
@@ -691,6 +685,7 @@ public class RagChatService
             {
                 Answer = deterministicAnswer,
                 Sources = GetSources(relevantChunks),
+                RetrievedChunks = relevantChunks
             };
         }
 
@@ -719,6 +714,7 @@ public class RagChatService
         {
             Answer = answer,
             Sources = GetSources(relevantChunks),
+            RetrievedChunks = relevantChunks
         };
     }
 
@@ -728,6 +724,7 @@ public class RagChatService
         {
             Answer = "Maaf, saya tidak menemukan informasi tersebut.",
             Sources = new List<string>(),
+            RetrievedChunks = new List<RetrievedChunk>()
         };
     }
 
