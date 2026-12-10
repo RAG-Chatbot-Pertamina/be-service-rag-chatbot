@@ -180,15 +180,14 @@ public class RagChatService
             "SEMANTIC_STREAM_PATH query length={Length}", question.Length);
 
         var result = await _retrievalService.SearchSemanticOnlyAsync(question);
-        var sources = GetSources(result.Chunks);
 
-        yield return ChatStreamEvent.Metadata(sources, result.Chunks);
+        yield return ChatStreamEvent.Metadata([], []);
 
         if (!result.Chunks.Any())
         {
             var notFound = "Maaf, saya tidak menemukan informasi tersebut.";
             yield return ChatStreamEvent.Chunk(notFound);
-            yield return ChatStreamEvent.Done(notFound, sources, result.Chunks);
+            yield return ChatStreamEvent.Done(notFound, [], []);
             yield break;
         }
 
@@ -201,7 +200,7 @@ public class RagChatService
             yield return ChatStreamEvent.Chunk(token);
         }
 
-        yield return ChatStreamEvent.Done(sb.ToString(), sources, result.Chunks);
+        yield return ChatStreamEvent.Done(sb.ToString(), [], []);
     }
 
     private async IAsyncEnumerable<ChatStreamEvent> AskLegacyStreamAsync(
@@ -230,9 +229,8 @@ public class RagChatService
         }
 
         var relevantChunks = retrievalResult.Chunks;
-        var sources = GetSources(relevantChunks);
 
-        yield return ChatStreamEvent.Metadata(sources, relevantChunks);
+        yield return ChatStreamEvent.Metadata([], []);
 
         if (!relevantChunks.Any())
         {
@@ -243,7 +241,7 @@ public class RagChatService
 
             var notFound = "Maaf, saya tidak menemukan informasi tersebut.";
             yield return ChatStreamEvent.Chunk(notFound);
-            yield return ChatStreamEvent.Done(notFound, sources, relevantChunks);
+            yield return ChatStreamEvent.Done(notFound, [], []);
             yield break;
         }
 
@@ -260,7 +258,7 @@ public class RagChatService
                 usedLlm: false);
 
             yield return ChatStreamEvent.Chunk(deterministicAnswer);
-            yield return ChatStreamEvent.Done(deterministicAnswer, sources, relevantChunks);
+            yield return ChatStreamEvent.Done(deterministicAnswer, [], []);
             yield break;
         }
 
@@ -280,7 +278,7 @@ public class RagChatService
             usedDeterministicAnswer: false,
             usedLlm: true);
 
-        yield return ChatStreamEvent.Done(sb.ToString(), sources, relevantChunks);
+        yield return ChatStreamEvent.Done(sb.ToString(), [], []);
     }
 
     // --- Semantic-mode measurement: fallback rate + Semantic-vs-Legacy diff ---
@@ -304,6 +302,13 @@ public class RagChatService
     {
         // Keyword analyzer is ~1ms and deterministic — cheap enough to probe first.
         var ka = await _queryAnalyzerService.AnalyzeAsync(question);
+
+        if (ka.IsBlocked)
+        {
+            ka.AnalysisSource = "fast-path";
+            _logger.LogInformation("QUS_FASTPATH reason=blocked-field");
+            return ka;
+        }
 
         var hasHardIdentifier =
             !string.IsNullOrWhiteSpace(ka.Nik) ||
@@ -596,8 +601,8 @@ public class RagChatService
         return new ChatResponse
         {
             Answer = answer,
-            Sources = GetSources(result.Chunks),
-            RetrievedChunks = result.Chunks
+            Sources = [],
+            RetrievedChunks = []
         };
     }
 
@@ -684,8 +689,8 @@ public class RagChatService
             return new ChatResponse
             {
                 Answer = deterministicAnswer,
-                Sources = GetSources(relevantChunks),
-                RetrievedChunks = relevantChunks
+                Sources = [],
+                RetrievedChunks = []
             };
         }
 
@@ -713,8 +718,8 @@ public class RagChatService
         return new ChatResponse
         {
             Answer = answer,
-            Sources = GetSources(relevantChunks),
-            RetrievedChunks = relevantChunks
+            Sources = [],
+            RetrievedChunks = []
         };
     }
 
@@ -730,11 +735,7 @@ public class RagChatService
 
     private static List<string> GetSources(List<RetrievedChunk> chunks)
     {
-        return chunks
-            .Select(x => x.DocumentTitle)
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .Distinct()
-            .ToList();
+        return [];
     }
 
     private static bool IsNotFoundAnswer(string answer)

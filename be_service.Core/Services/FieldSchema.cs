@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace be_service.Services;
 
 public enum FieldAccess
@@ -27,14 +29,20 @@ public static class FieldSchema
             ["rekap_lembur"]       = new("karyawan", FieldAccess.Allowed),
 
             // Karyawan — Sensitive
-            ["gaji"]              = new("karyawan", FieldAccess.Sensitive),
-            ["slip_gaji"]         = new("karyawan", FieldAccess.Sensitive),
-            ["penghasilan"]       = new("karyawan", FieldAccess.Sensitive),
-            ["rekening"]          = new("karyawan", FieldAccess.Sensitive),
-            ["nomor_rekening"]    = new("karyawan", FieldAccess.Sensitive),
-            ["npwp"]              = new("karyawan", FieldAccess.Sensitive),
-            ["nomor_hp_pribadi"]  = new("karyawan", FieldAccess.Sensitive),
-            ["alamat_rumah"]      = new("karyawan", FieldAccess.Sensitive),
+            ["gaji"]               = new("karyawan", FieldAccess.Sensitive),
+            ["slip_gaji"]          = new("karyawan", FieldAccess.Sensitive),
+            ["penghasilan"]        = new("karyawan", FieldAccess.Sensitive),
+            ["rekening"]           = new("karyawan", FieldAccess.Sensitive),
+            ["nomor_rekening"]     = new("karyawan", FieldAccess.Sensitive),
+            ["npwp"]               = new("karyawan", FieldAccess.Sensitive),
+            ["nomor_hp_pribadi"]   = new("karyawan", FieldAccess.Sensitive),
+            ["alamat_rumah"]       = new("karyawan", FieldAccess.Sensitive),
+            ["dcu"]                = new("karyawan", FieldAccess.Sensitive),
+            ["data_dcu"]           = new("karyawan", FieldAccess.Sensitive),
+            ["data_check_up"]      = new("karyawan", FieldAccess.Sensitive),
+            ["medical_check_up"]   = new("karyawan", FieldAccess.Sensitive),
+            ["rekam_medis"]        = new("karyawan", FieldAccess.Sensitive),
+            ["kesehatan_karyawan"] = new("karyawan", FieldAccess.Sensitive),
 
             // Server — Allowed
             ["jadwal_backup"]     = new("server", FieldAccess.Allowed),
@@ -69,7 +77,19 @@ public static class FieldKeywordMap
 {
     private static readonly (string[] Keywords, string FieldKey)[] _map =
     {
-        (new[] { "gaji", "slip gaji", "take home pay", "upah", "penghasilan", "honor" }, "gaji"),
+        (new[] { "gaji", "slip gaji", "take home pay", "upah", "penghasilan", "honor", "skala gaji" }, "gaji"),
+        (new[] { "daily check up", "daily check-up", "daily checkup", "data dcu", "hasil dcu", "kesimpulan dcu", "status dcu" }, "dcu"),
+        (new[]
+        {
+            "check up", "check-up", "checkup", "medical check up", "medical check-up",
+            "rekam medis", "pemeriksaan medis", "pemeriksaan kesehatan",
+            "data medis", "data kesehatan", "kondisi kesehatan", "status kesehatan",
+            "riwayat kesehatan", "riwayat medis", "riwayat penyakit",
+            "tekanan darah", "denyut nadi", "detak jantung", "suhu tubuh", "suhu badan",
+            "saturasi oksigen", "anamnesis", "keluhan medis", "keluhan kesehatan", "keluhan sakit",
+            "tes napza", "pemeriksaan napza", "tes narkoba",
+            "status fit", "kesimpulan fit", "fit to work"
+        }, "data_check_up"),
         (new[] { "rekening", "nomor rekening", "no rekening" }, "rekening"),
         (new[] { "npwp" }, "npwp"),
         (new[] { "nomor hp", "hp pribadi", "nomor handphone" }, "nomor_hp_pribadi"),
@@ -79,6 +99,15 @@ public static class FieldKeywordMap
         (new[] { "ssh key", "private key" }, "ssh_key"),
         (new[] { "token akses", "access token" }, "token"),
         (new[] { "api key", "apikey", "secret" }, "api_key"),
+    };
+
+    private static readonly (Regex Pattern, string FieldKey)[] _regexMap =
+    {
+        (new Regex(@"(?<![A-Za-z0-9])dcu(nya)?(?![A-Za-z0-9])", RegexOptions.IgnoreCase | RegexOptions.Compiled), "dcu"),
+        (new Regex(@"(?<![A-Za-z0-9])mcu(nya)?(?![A-Za-z0-9])", RegexOptions.IgnoreCase | RegexOptions.Compiled), "data_check_up"),
+        (new Regex(@"(?<![A-Za-z0-9])tensi(nya)?(?![A-Za-z0-9])", RegexOptions.IgnoreCase | RegexOptions.Compiled), "data_check_up"),
+        (new Regex(@"(?<![A-Za-z0-9])napza(?![A-Za-z0-9])", RegexOptions.IgnoreCase | RegexOptions.Compiled), "data_check_up"),
+        (new Regex(@"(?<![A-Za-z0-9])unfit(nya)?(?![A-Za-z0-9])", RegexOptions.IgnoreCase | RegexOptions.Compiled), "data_check_up"),
     };
 
     public static List<string> ExtractFieldKeys(string question)
@@ -91,7 +120,13 @@ public static class FieldKeywordMap
                 result.Add(fieldKey);
         }
 
-        return result;
+        foreach (var (pattern, fieldKey) in _regexMap)
+        {
+            if (pattern.IsMatch(question))
+                result.Add(fieldKey);
+        }
+
+        return result.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 }
 

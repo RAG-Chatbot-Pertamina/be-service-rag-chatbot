@@ -643,6 +643,11 @@ public class QueryAnalyzerService
             "upah",
             "tunjangan",
             "honor",
+            "dcu",
+            "mcu",
+            "tensi",
+            "kesehatan",
+            "medis",
             "bulan",
             "tahun",
             "hari",
@@ -859,7 +864,9 @@ public class QueryAnalyzerService
     private static bool MightHaveUnknownFieldIntent(string question) =>
         ContainsAny(question,
             "dapatnya", "kompensasi", "remunerasi", "sandi", "login credential",
-            "kasih tau", "tolong kasih", "ceritakan", "berapa besar", "berapa total");
+            "kasih tau", "tolong kasih", "ceritakan", "berapa besar", "berapa total",
+            "sakit apa", "lagi sakit", "pusing", "demam", "kelelahan", "kondisi fisik",
+            "layak kerja", "hasil periksa");
 
     private static List<string> ExtractRequestedFields(string question) =>
         FieldKeywordMap.ExtractFieldKeys(question);

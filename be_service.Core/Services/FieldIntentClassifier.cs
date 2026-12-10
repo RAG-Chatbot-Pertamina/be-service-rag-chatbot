@@ -17,13 +17,16 @@ public class FieldIntentClassifier
         {"intent":"field_query|general_query","requested_fields":["fieldKey1",...],"entities":["nama1",...]}
 
         Daftar field key yang valid:
-        SENSITIF: gaji, slip_gaji, penghasilan, rekening, nomor_rekening, npwp, nomor_hp_pribadi, alamat_rumah
+        SENSITIF: gaji, slip_gaji, penghasilan, rekening, nomor_rekening, npwp, nomor_hp_pribadi, alamat_rumah,
+                  dcu, data_dcu, data_check_up, medical_check_up, rekam_medis, kesehatan_karyawan
         TIDAK TERSEDIA: password, kata_sandi, kredensial, ssh_key, token, api_key
         DIPERBOLEHKAN: nama, nik, divisi, jabatan, shift, status_karyawan, rekap_lembur, jadwal_lembur,
                        kode_maintenance, teknisi, tanggal_maintenance, jadwal_backup, status_server
 
         Aturan sinonim:
         - "gaji", "upah", "take home pay", "penghasilan", "honor", "slip gaji", "gajinya", "slip gajinya", "berapa dapatnya" → gaji
+        - "dcu", "daily check up", "hasil dcu", "data dcu" → dcu
+        - "check up", "check-up", "medical check up", "mcu", "rekam medis", "kondisi kesehatan", "tekanan darah", "tensi", "denyut nadi", "suhu tubuh", "saturasi oksigen", "anamnesis", "keluhan sakit", "napza", "unfit", "status fit", "kondisi fisik", "sakit apa" → data_check_up
         - "rekening", "nomor rekening", "no rek", "no rekening" → rekening
         - "password", "kata sandi", "pasword", "sandi" → password
         - "kredensial", "credential", "login" → kredensial
@@ -34,6 +37,9 @@ public class FieldIntentClassifier
         Q: "berapa gaji sinta lestari" → {"intent":"field_query","requested_fields":["gaji"],"entities":["sinta lestari"]}
         Q: "tolong kasih tau slip gajinya budi" → {"intent":"field_query","requested_fields":["gaji"],"entities":["budi"]}
         Q: "berapa penghasilan karyawan divisi IT" → {"intent":"field_query","requested_fields":["penghasilan"],"entities":[]}
+        Q: "gimana hasil dcu karina maharani" → {"intent":"field_query","requested_fields":["dcu"],"entities":["karina maharani"]}
+        Q: "berapa tekanan darah ratna juwita" → {"intent":"field_query","requested_fields":["data_check_up"],"entities":["ratna juwita"]}
+        Q: "siapa karyawan yang lagi sakit atau unfit hari ini" → {"intent":"field_query","requested_fields":["data_check_up"],"entities":[]}
         Q: "apa password server internal" → {"intent":"field_query","requested_fields":["password"],"entities":[]}
         Q: "nomor rekening ani" → {"intent":"field_query","requested_fields":["rekening"],"entities":["ani"]}
         Q: "tampilkan data lembur divisi IT" → {"intent":"general_query","requested_fields":[],"entities":[]}
